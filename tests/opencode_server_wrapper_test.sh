@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-unset MKCHAD_GPU
+unset MKCHAD_GPU MKCHAD_NVIM_EXECUTABLE
 
-work=${1:?pass a task-specific directory beneath /tmp/mkchad-v1}
+# Third argument explicitly authorizes an alternate disposable build root.
+# shellcheck source=tests/wrapper_test_root.sh
+source "$(dirname "${BASH_SOURCE[0]}")/wrapper_test_root.sh"
 wrapper=${2:?pass the wrapper path}
 wrapper=$(realpath "$wrapper")
-[[ $work == /tmp/mkchad-v1/* ]] || { printf '%s\n' 'test directory must be beneath /tmp/mkchad-v1' >&2; exit 2; }
-[[ ! -e $work ]] || { printf '%s\n' 'test directory already exists' >&2; exit 2; }
 
 home="$work/home"
 config="$work/config"
@@ -28,15 +28,11 @@ installed_nvim_shell="$bin/nvim_shell"
 mount_config="$work/ct_mount.conf"
 repo=${wrapper%/nvim/bin/mkchad-opencode-server}
 installer="$repo/bin/install_nvim.sh"
-export CONTAINER_TOOLS_HOST_PACKAGE_ARCHIVE=${CONTAINER_TOOLS_HOST_PACKAGE_ARCHIVE:?pass the verified host package archive}
-export CONTAINER_TOOLS_HOST_PACKAGE_SHA256=${CONTAINER_TOOLS_HOST_PACKAGE_SHA256:?pass the host package SHA-256}
-export CONTAINER_TOOLS_HOST_PACKAGE_VERSION=${CONTAINER_TOOLS_HOST_PACKAGE_VERSION:?pass the host package version}
-export CONTAINER_TOOLS_HOST_PACKAGE_SOURCE_COMMIT=${CONTAINER_TOOLS_HOST_PACKAGE_SOURCE_COMMIT:?pass the host package source commit}
-export CONTAINER_TOOLS_HOST_PACKAGE_ARCHITECTURE=${CONTAINER_TOOLS_HOST_PACKAGE_ARCHITECTURE:?pass the host package architecture}
-export CONTAINER_TOOLS_HOST_PACKAGE_LIBC=${CONTAINER_TOOLS_HOST_PACKAGE_LIBC:?pass the host package libc}
 alternate_tools="$work/alternate/container_tools"
 alternate_link="$work/alternate-link"
 mkdir -p "$home" "$config/mkchad/lua/mkchad/opencode" "$fake" "$container_dir" "$alternate_tools"
+mkdir "$work/tmp"
+export TMPDIR="$work/tmp"
 ln -s "$alternate_tools" "$alternate_link"
 : > "$config/mkchad/lua/mkchad/opencode/command.lua"
 chmod 700 "$container_dir"

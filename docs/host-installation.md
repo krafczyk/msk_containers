@@ -136,6 +136,22 @@ hosts. After deployment, validate on an allocated NVIDIA host, for example:
 nvim_shell -c 'nvidia-smi'
 ```
 
+## Selected OpenCode v2 Qualification
+
+The existing persistent profile can launch the explicitly selected
+`2.0.26-mkchad.0` foreground `serve` backend from its writable
+`linux-x64-node24` npm prefix. An operator-run, coordinator-reviewed native CPU
+proof passed all 15 checks using the reviewed base SIF and exact U3 candidate;
+no production wrapper change was needed. Caller payload cwd, detached backend
+cwd and published launch context have distinct contracts.
+
+See [OpenCode v2 qualification](opencode-v2-qualification.md) for exact image,
+package, source and runtime identities, evidence scope, maintained opt-in test
+commands and cleanup protocol. Source-only package admission is distinct from
+the observed runtime capability in that proof. Container package pins remain v1
+until U30's final-image and architecture work; this CPU proof does not qualify
+GPU, ARM64, live adoption, or final-image deployment.
+
 ## Release Deployer Handoff
 
 The schema-2 deployer calls the pinned `msk_containers` checkout with a fresh,
