@@ -99,10 +99,28 @@ def main():
 
     Identity corroborates the explicit fixture backend before any cwd/env read or
     output. Child version calls and HTTP sockets have five-second deadlines; HTTP
-    credentials arrive only on stdin and are never included in output.
+    credentials arrive only on stdin and are never included in output. The
+    fixture's candidate_version selects the exact backend (.0 for old fixtures).
+    Image mode observes the embedded x64/Node24 binary and component manifest
+    independently of any writable prefix. It does not exercise the PTY helper.
     """
     mode, fixture_path = sys.argv[1:]
     fixture = json.loads(Path(fixture_path).read_text())
+    if mode == 'image':
+        binary = Path('/nvim/node-v24.21.0-linux-x64/lib/node_modules/opencode-ai/bin/opencode')
+        manifest = json.loads(Path('/usr/share/mkchad/component-manifest.json').read_text())
+        version = next(item['contract']['version'] for item in manifest['relationships']
+                       if item['target_component'] == 'opencode')
+        digest = hashlib.sha256()
+        with binary.open('rb') as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b''):
+                digest.update(block)
+        print(json.dumps(dict(binary_sha256=digest.hexdigest(),
+            version=subprocess.check_output([str(binary), '--version'], timeout=5).decode().strip(),
+            manifest_version=version, node_prefix_key=subprocess.check_output(['node', '-p',
+                "process.platform + '-' + process.arch + '-node' + process.versions.node.split('.')[0]"],
+                timeout=5).decode().strip())))
+        return
     state_file = Path(fixture['state_file'])
     state = json.loads(state_file.read_text()) if state_file.exists() else None
     if mode == 'identity':
@@ -149,7 +167,7 @@ def main():
             raise ValueError('oversized info')
         if label == 'authenticated':
             info = json.loads(body)
-            if code != 200 or info.get('pid') != state['backend']['pid'] or info.get('version') != '2.0.26-mkchad.0':
+            if code != 200 or info.get('pid') != state['backend']['pid'] or info.get('version') != fixture.get('candidate_version', '2.0.26-mkchad.0'):
                 raise ValueError('info differs from selected backend')
             if info.get('capabilities', {}).get('persistentPty') is not True:
                 raise ValueError('required runtime capability unavailable')

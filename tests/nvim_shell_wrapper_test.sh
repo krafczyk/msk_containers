@@ -286,6 +286,22 @@ for index in "${!node_platforms[@]}"; do
   }
 done
 
+for inherited_key in linux-arm64-node24 linux-x64-node22; do
+  for inherited_variable in MSK_NPM_GLOBAL_ROOT NPM_CONFIG_PREFIX; do
+    if env "$inherited_variable=$npm_base/$inherited_key" MSK_NPM_GLOBAL_BASE="$npm_base" \
+      MKCHAD_TEST_NODE_PLATFORM=linux MKCHAD_TEST_NODE_ARCH=x64 \
+      MKCHAD_TEST_NODE_VERSION=24.18.0 PATH="$fake:$PATH" \
+      "$bin/mkchad-container-bootstrap" opencode --version >"$work/mismatch.out" 2>"$work/mismatch.err"; then
+      printf '%s\n' 'bootstrap accepted an incompatible inherited npm prefix' >&2
+      exit 1
+    fi
+    [[ $(<"$work/mismatch.err") == *"$inherited_variable does not match container Node.js prefix"* ]] || {
+      printf '%s\n' 'prefix mismatch did not explain its refusal' >&2
+      exit 1
+    }
+  done
+done
+
 payload_cwd="$work/payload-cwd"
 mkdir "$payload_cwd"
 payload_pwd=$(MSK_NPM_GLOBAL_BASE="$npm_base" \

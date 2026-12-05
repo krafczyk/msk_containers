@@ -157,6 +157,7 @@ class Run:
         self.started = time.monotonic()
         self.deadline = self.started + 900
         self.password = secrets.token_urlsafe(32)
+        self.version = '2.0.26-mkchad.0'
         self.env = {'PATH': SYSTEM_PATH, 'HOME': str(self.root), 'LANG': 'C', 'LC_ALL': 'C', 'TZ': 'UTC'}
         self.data = {'schema': 'mkchad.u7-host-evidence/v2', 'scope': 'host-only Linux x64 Node24 CPU integration',
                      'behavior_changed': False, 'u7_acceptance': False, 'root': str(self.root),
@@ -366,10 +367,11 @@ class Run:
             if (not self.image.is_absolute() or self.image.is_symlink()
                     or sha(self.image, self.deadline) != manifest['image']['sha256']):
                 raise ValueError('selected SIF differs from staged actual image hash')
-            if (manifest['candidate']['version'] != '2.0.26-mkchad.0'
+            self.version = manifest['candidate']['version']
+            if (self.version not in ('2.0.26-mkchad.0', '2.0.26-mkchad.1')
                     or manifest['candidate']['package_admission'] != 'source-only'
                     or sha(ROOT / 'inputs/package/bin/opencode') != manifest['candidate']['binary_sha256']
-                    or sha(ROOT / 'inputs/opencode-ai-2.0.26-mkchad.0-linux-x64.tgz') != manifest['candidate']['tarball_sha256']
+                    or sha(ROOT / f'inputs/opencode-ai-{self.version}-linux-x64.tgz') != manifest['candidate']['tarball_sha256']
                     or manifest['tools_identity']['source_commit'] != manifest['sources']['msk_containers/container_tools']):
                 raise ValueError('candidate/tool identity differs from declared inputs')
         except (OSError, KeyError, ValueError) as error:
@@ -486,7 +488,25 @@ class Run:
         self.control = self.state_file.with_name('control.sock')
         if len(str(self.control).encode()) >= 104:
             raise Unavailable('fixture control socket path too long')
-        atomic_json(self.root / 'fixture.json', {'root': str(self.root), 'state_file': str(self.state_file)})
+        atomic_json(self.root / 'fixture.json', {'root': str(self.root), 'state_file': str(self.state_file),
+                                               'candidate_version': self.version})
+        if self.version == '2.0.26-mkchad.1':
+            self.verify_image_candidate(shim)
+
+    def verify_image_candidate(self, shim):
+        """Prove U29 bytes in the selected SIF before writable-prefix use.
+
+        shim is the existing isolated runtime Path. Run the bounded image probe
+        through it; refuse wrong Node key, manifest, binary digest or version.
+        Writes an image-candidate check/report, not helper/GPU qualification.
+        """
+        text, _ = self.command('image-candidate', [shim, 'exec', self.image, 'python3',
+            ROOT / 'probe.py', 'image', self.root / 'fixture.json'], timeout=25)
+        observed = json.loads(text)
+        expected = dict(version=self.version, manifest_version=self.version,
+                        binary_sha256=self.data['provenance']['candidate']['binary_sha256'],
+                        node_prefix_key='linux-x64-node24')
+        self.check('image-candidate', observed == expected)
 
     def state_snapshot(self, name):
         """Return validated schema-4 state and retain named snapshot; raise on authority/cwd mismatch."""
@@ -494,7 +514,7 @@ class Run:
         if value.get('schema') != 4 or value.get('transport') != 'tls-proxy':
             raise ValueError('expected schema-4 explicit TLS lifecycle state')
         backend = value['backend']
-        if backend['server_version'] != '2.0.26-mkchad.0' or 'serve' not in backend['argv']:
+        if backend['server_version'] != self.version or 'serve' not in backend['argv']:
             raise ValueError('backend is not selected explicit foreground v2 serve')
         if backend['executable'] != '/opt/msk/npm-global/linux-x64-node24/lib/node_modules/opencode-ai/bin/opencode':
             raise ValueError('selected binary does not match private installed package')
@@ -532,7 +552,7 @@ class Run:
                    and identity['environment']['NPM_CONFIG_PREFIX'] == '/opt/msk/npm-global/linux-x64-node24'
                    and identity['environment']['MSK_NPM_GLOBAL_ROOT'] == '/opt/msk/npm-global/linux-x64-node24'
                    and identity['architecture'] == 'x86_64' and identity['node_prefix_key'] == 'linux-x64-node24'
-                   and identity['candidate_version'] in ('2.0.26-mkchad.0', 'opencode v2.0.26-mkchad.0')
+                    and identity['candidate_version'] in (self.version, 'opencode v' + self.version)
                    and identity['binary_sha256'] == self.data['provenance']['candidate']['binary_sha256'])
         self.http('tls-auth')
         control_stat = (self.control.stat().st_dev, self.control.stat().st_ino)

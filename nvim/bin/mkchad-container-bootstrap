@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
 # Select the writable tool prefix for this image, then preserve the requested
-# command as the container-tools bootstrap contract requires.
+# command as the container-tools bootstrap contract requires. Refuse inherited
+# root/prefix selections for a different base, architecture or Node major before
+# executing any payload; unset selections are derived from the current Node.
 set -euo pipefail
 
 program=${0##*/}
@@ -31,6 +33,11 @@ node_global_key=$(node -p \
   "process.platform + '-' + process.arch + '-node' + process.versions.node.split('.')[0]") || \
   die "unable to determine the container Node.js platform"
 [[ $node_global_key =~ ^[A-Za-z0-9._-]+$ ]] || die "container Node.js returned an invalid platform key"
+
+for prefix_variable in MSK_NPM_GLOBAL_ROOT NPM_CONFIG_PREFIX; do
+  [[ -z ${!prefix_variable:-} || ${!prefix_variable} == "$npm_base/$node_global_key" ]] || \
+    die "$prefix_variable does not match container Node.js prefix: $npm_base/$node_global_key"
+done
 
 export MSK_NPM_GLOBAL_BASE="$npm_base"
 export MSK_NPM_GLOBAL_ROOT="$npm_base/$node_global_key"

@@ -1,4 +1,4 @@
-# Selected OpenCode v2 Qualification (U7)
+# Selected OpenCode v2 Qualification (U7 and U30)
 
 ## Supported delegation
 
@@ -10,8 +10,8 @@ foreground `opencode serve`, reached through the architecture/Node-major writabl
 npm prefix and existing bootstrap, not native OpenCode start/restart commands.
 
 The reviewed base SIF plus the U3 installed candidate package is a qualification
-fixture. Container Dockerfile/package selections remain v1 until U30; this work
-does not select a different image component or change the package-selection ADR.
+fixture. Production Dockerfile/package selections remain the published v1;
+U30's local candidate-image path below selects real local U29 packages separately.
 Production launchers retain their existing CPU/NVIDIA identity semantics. All
 four launchers share a profile for the same GPU mode, while CPU and NVIDIA
 profiles have different identities. The native proof below covers CPU only.
@@ -224,3 +224,108 @@ root admission and staging failures. Local reports use distinct
 not staged into standalone native bundles and refused by native dispatch. Tests
 inject it only at a mocked boundary; no SIF, candidate or service is launched.
 Fixture evidence cannot qualify native support.
+
+## U30 exact local candidate images
+
+### Candidate context and build boundary
+
+`nvim/stage_opencode_candidate.py` accepts `--arch x64|arm64`, an absolute
+`--package` tarball and fresh absolute `--output` outside the checkout whose
+parent already exists. `--check-package` validates the archive/metadata without
+writing output or requiring a builder. Exit 0 means validation/staging only;
+exit 1 diagnoses mismatch/I/O and retains partial output; argument errors exit 2.
+It invokes no binary, builder or network client. It checks the exact U29 package
+hash, version, platform, libc, family, binary/web/helper metadata and Bun selection
+from `nvim/opencode-candidates.json`. It never extracts an untrusted archive.
+
+The staged context contains the exact tarball, generated `Dockerfile`, generated
+`component-manifest.json`, and `candidate-selection.json`. The recipe reuses the
+maintained architecture Dockerfile up to the published OpenCode install, retaining
+its actual Fedora digest and all existing package/library/helper prerequisites.
+It replaces the release download with offline installation of the local package.
+There are no hypothetical v2 release URLs or changes to production release pins.
+Build output still depends on the maintained recipe's floating dependencies and
+native builder caches; capture actual image bytes/digests, not just source pins.
+
+For the accepted U29 inputs, the canonical local package paths are:
+
+```bash
+task=/tmp/mkchad-v1/opencode-v2-port/u30
+x64_package=/tmp/mkchad-v1/opencode-v2-port/u29/candidate-native-build-01/packages/opencode-ai-2.0.26-mkchad.1-linux-x64.tgz
+arm64_package=/tmp/mkchad-v1/opencode-v2-port/arm64-docker-0b7169a1663a48b2ac118a4bc270228e/artifacts/opencode-ai-2.0.26-mkchad.1-linux-arm64.tgz
+# From msk_containers; select fresh outputs if these contexts already exist.
+python3 -B nvim/stage_opencode_candidate.py --arch x64 \
+  --package "$x64_package" --output "$task/candidate-x64"
+python3 -B nvim/stage_opencode_candidate.py --arch arm64 \
+  --package "$arm64_package" --output "$task/candidate-arm64"
+```
+
+The build-time checks require the matching Linux Node24 key and embedded npm
+prefix, offline install without scripts, exact installed binary SHA-256, selected
+`opencode` path and full `.1` version. All build-time HOME/XDG/cache/tmp/service/DB
+paths are disposable. This checks the compiled CLI's basic library loading only
+when the build runs; it is not actual PTY-helper execution. U29's helper proof is
+inherited package evidence, not candidate-image proof. The generator does not
+recompile OpenCode or repeat the completed ARM64 package build.
+
+On an operator host with provisioned Docker Buildx and SingularityCE/Apptainer,
+build **serially**. For example, x64 from the staged context:
+
+```bash
+timeout --foreground --kill-after=10s 30m docker buildx build --platform linux/amd64 \
+  --output "type=docker,dest=$task/x64-image.tar" \
+  --metadata-file "$task/x64-build.json" -t mkchad-u30-x64:local "$task/candidate-x64"
+timeout --foreground --kill-after=10s 30m singularity build --fakeroot \
+  "$task/x64-candidate.sif" "docker-archive://$task/x64-image.tar"
+sha256sum "$task/x64-image.tar" "$task/x64-candidate.sif"
+```
+
+Use a fresh output for retries. ARM64 uses `linux/arm64`, `candidate-arm64` and
+architecture-specific output names. An emulated image build/runtime must remain
+labelled Docker-emulated ARM64; it does not establish native ARM64 hardware or
+Singularity support. Native ARM qualification requires provisioned ARM64 hardware,
+runtime and matching tools. Neither architecture has observed U30 image/SIF hashes
+or native library/helper/TLS runtime proof from this container harness. Docker,
+Singularity and Apptainer are unavailable here; no real builder/runtime was run.
+NVIDIA behavior is preserved by deterministic wrapper tests but U30 GPU runtime
+qualification remains unavailable independently of CPU results.
+
+### Exact `.1` x64 runtime selection
+
+The maintained staging CLI adds `--candidate-version 2.0.26-mkchad.1`; omitted
+selection retains the historical `.0` default. The package must match the selected
+version. The runner derives exact tarball, backend and TLS-info version checks
+from that selection. For `.1`, a new isolated `image-candidate` phase independently
+checks the SIF's embedded binary digest, version, manifest and Node key so a correct
+writable package cannot mask an old image. Incompatible image/architecture/Node
+keys or an old selected backend explicitly fail. Historical `.0` results remain
+historical; they do not qualify U30. The runner's existing Linux x64/Node24/CPU
+admission and cleanup/TLS disposition are unchanged. It is **not an ARM64 runner**.
+
+After the host integrates the child, stage a fresh bundle with the existing
+staging command above, supplying the host-reviewed clean wrapper/lifecycle commits,
+complete x64 tools package and **actual newly built SIF**. Use `.1` tarball/binary
+hashes from `nvim/opencode-candidates.json` and add:
+
+```bash
+--candidate-version 2.0.26-mkchad.1
+```
+
+Then run `tests/opencode_server_runtime_test.sh --run-native` with that new bundle,
+explicit task data/results roots and the provisioned absolute native runtime as
+shown above. Host integration, native image/helper proof and final U30 acceptance
+remain prerequisites. The existing TLS probe observes `persistentPty` capability;
+it does not itself create a PTY. Actual helper execution in each candidate image
+and an ARM64 persistent/TLS run remain unobserved, not implicit passes.
+
+### Focused deterministic checks
+
+`python3 -B tests/opencode_candidate_test.py` covers candidate recipes for both
+architectures, exact hash/architecture/refusal, generated manifest separation and
+`.1` runtime staging with old-package refusal. The tooling suite includes it.
+`nvim_shell_wrapper_test.sh` additionally checks incompatible inherited
+`MSK_NPM_GLOBAL_ROOT`/`NPM_CONFIG_PREFIX` (architecture and Node major); matching
+or unset selections retain existing selection/caller-cwd behavior. The server
+wrapper suite characterizes all four shared profiles, XDG/npm binds and distinct
+CPU/NVIDIA identities without a native runtime. These are integration regression
+checks, not additional OpenCode-native conformance or security qualification.

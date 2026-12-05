@@ -73,6 +73,8 @@ def copy_checked(source, target, expected=None):
 def stage(args):
     """Create standalone bundle from parsed explicit CLI inputs; return manifest dict.
 
+    candidate_version selects .0 (historical default) or U29 .1; it must match
+    the installed package. This harness remains Linux x64/Node24/CPU only.
     Fails closed on path, commit, image/package/tool identity mismatch. Calls no
     native runtime/candidate; retains partial bundle on failure for diagnosis.
     """
@@ -99,8 +101,11 @@ def stage(args):
     image = Path(args.image)
     if image.is_symlink() or not image.is_file() or sha(image) != args.image_sha256:
         raise ValueError('selected image SHA256 differs or image is symbolic')
+    version = getattr(args, 'candidate_version', '2.0.26-mkchad.0')
+    if version not in ('2.0.26-mkchad.0', '2.0.26-mkchad.1'):
+        raise ValueError('unsupported selected candidate version')
     metadata = json.loads((Path(args.package) / 'package.json').read_text())
-    if (metadata.get('name') != 'opencode-ai' or metadata.get('version') != '2.0.26-mkchad.0'
+    if (metadata.get('name') != 'opencode-ai' or metadata.get('version') != version
             or metadata.get('os') != ['linux'] or metadata.get('cpu') != ['x64']
             or metadata.get('libc') != ['glibc'] or metadata['mkchad']['evidence'] != 'source-only'
             or metadata['mkchad']['binarySha256'] != args.binary_sha256):
@@ -125,7 +130,7 @@ def stage(args):
     copy_checked(Path(args.package) / 'package.json', inputs / 'package/package.json')
     copy_checked(Path(args.package) / 'bin/opencode', inputs / 'package/bin/opencode', args.binary_sha256)
     (inputs / 'package/bin/opencode').chmod(0o755)
-    copy_checked(Path(args.tarball), inputs / 'opencode-ai-2.0.26-mkchad.0-linux-x64.tgz', args.tarball_sha256)
+    copy_checked(Path(args.tarball), inputs / f'opencode-ai-{version}-linux-x64.tgz', args.tarball_sha256)
     for name in ('run.py', 'profile-runtime.py', 'probe.py'):
         copy_checked(CODE / name, root / name)
     manifest = {'schema': 1,
@@ -149,6 +154,8 @@ def main():
                  'mkchad-commit', 'tools-bin', 'tools-commit', 'package', 'tarball', 'image',
                  'image-sha256', 'binary-sha256', 'tarball-sha256'):
         parser.add_argument('--' + flag, required=True)
+    parser.add_argument('--candidate-version', choices=('2.0.26-mkchad.0', '2.0.26-mkchad.1'),
+                        default='2.0.26-mkchad.0', help='exact installed candidate version; historical default .0')
     args = parser.parse_args()
     try:
         manifest = stage(args)

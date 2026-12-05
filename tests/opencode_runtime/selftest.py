@@ -3,8 +3,8 @@
 
 Requires --bundle (read-only staged inputs), --data-root and --output (fresh
 external local-check directory). Retains transcripts/fixtures separately from
-native evidence. RealToolContracts uses the pinned real tool with a disclosed
-fake native boundary; only tests inject that boundary, never the native CLI.
+native evidence. RealToolContracts uses the pinned real tool with disclosed
+fake native/image observations; only tests inject them, never the native CLI.
 """
 import argparse
 import importlib.util
@@ -119,6 +119,7 @@ class Boundaries(unittest.TestCase):
                     run.configure(str(bundle), str(authority), output)
 
     def test_stage_snapshot_and_reuse_refusal_without_candidate_execution(self):
+        """Stage selected-version synthetic bytes; refuse reuse and metadata mismatch."""
         inputs = self.r.root / 'stage-inputs'
         (inputs / 'package/bin').mkdir(parents=True)
         binary = inputs / 'package/bin/opencode'
@@ -136,9 +137,11 @@ class Boundaries(unittest.TestCase):
             mkchad_source=str(run.CODE.parents[2] / 'mkchad'), mkchad_commit=pins['mkchad'],
             tools_bin=str(run.ROOT / 'inputs/tools'), tools_commit=pins['msk_containers/container_tools'],
             package=str(inputs / 'package'), tarball=str(tarball), image=str(image),
-            image_sha256=run.sha(image), binary_sha256=run.sha(binary), tarball_sha256=run.sha(tarball))
+            image_sha256=run.sha(image), binary_sha256=run.sha(binary), tarball_sha256=run.sha(tarball),
+            candidate_version=metadata['version'])
         manifest = stage.stage(args)
         self.assertEqual(manifest['sources'], pins)
+        self.assertEqual(manifest['candidate']['version'], metadata['version'])
         self.assertEqual(run.sha(output / 'probe.py'), run.sha(run.CODE / 'probe.py'))
         self.assertFalse((output / 'fixture-native.py').exists())
         self.assertEqual(manifest['files']['inputs/package/bin/opencode']['sha256'], run.sha(binary))
@@ -283,11 +286,35 @@ class Boundaries(unittest.TestCase):
                      'broker': {'control_dev': str(identity.st_dev), 'control_ino': str(identity.st_ino)}}
             self.r.state_file.write_text(json.dumps(state))
             self.assertEqual(self.r.state_snapshot('home')['cwd'], str(self.r.home))
+            self.r.version = '2.0.26-mkchad.1'
+            with self.assertRaisesRegex(ValueError, 'selected explicit foreground v2 serve'):
+                self.r.state_snapshot('old-binary')
+            state['backend']['server_version'] = self.r.version
+            self.r.state_file.write_text(json.dumps(state))
+            self.assertEqual(self.r.state_snapshot('u29')['backend']['server_version'], self.r.version)
             for wrong in (self.r.work, self.r.state_file.parent):
                 with self.subTest(cwd=str(wrong)):
                     self.r.state_file.write_text(json.dumps(dict(state, cwd=str(wrong))))
                     with self.assertRaises(ValueError):
                         self.r.state_snapshot('wrong')
+
+    def test_u29_image_bytes_cannot_be_masked_by_writable_package(self):
+        self.r.version = '2.0.26-mkchad.1'
+        self.r.image = self.r.root / 'placeholder.sif'
+        self.r.data['provenance'] = {'candidate': {'binary_sha256': 'fixture-hash'}}
+        evidence = dict(version=self.r.version, binary_sha256='fixture-hash',
+                        manifest_version=self.r.version, node_prefix_key='linux-x64-node24')
+        with patch.object(self.r, 'command', return_value=(json.dumps(evidence), 0)) as command:
+            self.r.verify_image_candidate(self.r.root / 'rt/singularity')
+            self.assertIn('exec', command.call_args.args[1])
+        for field, wrong in [('version', '1.18.35-mkchad.2'), ('binary_sha256', 'old'),
+                             ('manifest_version', '2.0.26-mkchad.0'),
+                             ('node_prefix_key', 'linux-arm64-node24'),
+                             ('node_prefix_key', 'linux-x64-node22')]:
+            with self.subTest(field=field, wrong=wrong), patch.object(self.r, 'command',
+                    return_value=(json.dumps(dict(evidence, **{field: wrong})), 0)):
+                with self.assertRaisesRegex(ValueError, 'image-candidate'):
+                    self.r.verify_image_candidate(self.r.root / 'rt/singularity')
 
     def test_identity_distinguishes_detached_backend_and_caller_cwd(self):
         self.r.home, self.r.work = self.r.root / 'h', self.r.root / 'w'
@@ -441,7 +468,8 @@ class RealToolContracts(unittest.TestCase):
     """Pinned-tool preparation/publication with test-injected fake native responses.
 
     Writes task-local profiles/journals and local-only evidence. It never executes
-    a SIF/candidate/service; cleanup's managed wrapper is a disclosed protocol stub.
+    a SIF/candidate/service; image observations are synthetic and cleanup's managed
+    wrapper is a disclosed protocol stub.
     """
 
     def setUp(self):
@@ -469,9 +497,15 @@ class RealToolContracts(unittest.TestCase):
         self.r.save()
         self.patch.stop()
 
-    def prepare_fixture(self):
-        """Run real tool preparation with test-injected runtime; no candidate copy/execution."""
-        read_text, copytree = Path.read_text, shutil.copytree
+    def prepare_fixture(self, image_observation=None):
+        """Prepare real tool with local fake runtime/image observation; return None.
+
+        image_observation optionally overrides the synthetic image JSON dict to
+        test refusal. Only image-candidate is intercepted; other commands use the
+        existing runner unchanged. Retain explicitly local-only observations and
+        propagate preparation/comparison errors. No candidate is copied/executed.
+        """
+        read_text, copytree, real_command = Path.read_text, shutil.copytree, self.r.command
         def read(path, *args, **kwargs):
             return json.dumps(self.manifest) if path == run.ROOT / 'manifest.json' else read_text(path, *args, **kwargs)
         def copy(source, dest, *args, **kwargs):
@@ -479,9 +513,54 @@ class RealToolContracts(unittest.TestCase):
                 Path(dest).mkdir(parents=True)
                 return dest
             return copytree(source, dest, *args, **kwargs)
-        with patch.object(Path, 'read_text', read), patch.object(shutil, 'copytree', copy), patch.object(run, 'container_markers', return_value=[]), patch.object(run.socket, 'gethostname', return_value='f'), patch.object(run, 'validate_runtime'), patch.object(run, 'validate_native_version'):
+        def command(name, argv, **kwargs):
+            if name != 'image-candidate':
+                return real_command(name, argv, **kwargs)
+            self.assertEqual(argv, [self.r.root / 'rt' / self.r.backend, 'exec', self.image,
+                                   'python3', run.ROOT / 'probe.py', 'image', self.r.root / 'fixture.json'])
+            self.assertEqual(kwargs, {'timeout': 25})
+            observed = image_observation if image_observation is not None else dict(
+                version=self.manifest['candidate']['version'],
+                manifest_version=self.manifest['candidate']['version'],
+                binary_sha256=self.manifest['candidate']['binary_sha256'],
+                node_prefix_key='linux-x64-node24')
+            self.r.data.setdefault('local_image_observations', []).append(dict(
+                scope='LOCAL FIXTURE ONLY: synthetic observation; no image execution',
+                argv=[str(arg) for arg in argv], observed=observed))
+            self.r.save()
+            return json.dumps(observed), 0
+        with patch.object(Path, 'read_text', read), patch.object(shutil, 'copytree', copy), patch.object(self.r, 'command', side_effect=command), patch.object(run, 'container_markers', return_value=[]), patch.object(run.socket, 'gethostname', return_value='f'), patch.object(run, 'validate_runtime'), patch.object(run, 'validate_native_version'):
             self.r.prepare(str(self.native))
         self.r.tools = run.ROOT / 'inputs/tools/container-tools'
+
+    def test_selected_version_controls_local_image_observation(self):
+        """Selected .1 requests the image boundary; historical .0 never requests it."""
+        self.prepare_fixture()
+        self.assertEqual(self.r.version, self.manifest['candidate']['version'])
+        observations = self.r.data.get('local_image_observations', [])
+        phases = [phase['name'] for phase in self.r.data['phases']]
+        for delegated in ('runtime-version', 'install', 'tools-version', 'prepare-profile', 'exact-absence'):
+            self.assertIn(delegated, phases)
+        if self.r.version == '2.0.26-mkchad.1':
+            self.assertEqual(len(observations), 1)
+            self.assertEqual(self.r.data['checks']['image-candidate'], 'passed')
+        else:
+            self.assertEqual(observations, [])
+            self.assertNotIn('image-candidate', self.r.data['checks'])
+
+    def test_local_image_mismatch_propagates_from_preparation(self):
+        """A selected .1 synthetic mismatch fails real preparation before publication."""
+        if self.manifest['candidate']['version'] != '2.0.26-mkchad.1':
+            self.skipTest('historical .0 preparation has no image observation')
+        candidate = self.manifest['candidate']
+        observed = dict(version=candidate['version'], manifest_version=candidate['version'],
+                        binary_sha256='0' * 64, node_prefix_key='linux-x64-node24')
+        with self.assertRaisesRegex(ValueError, 'check failed: image-candidate'):
+            self.prepare_fixture(image_observation=observed)
+        self.assertEqual(len(self.r.data['local_image_observations']), 1)
+        self.assertEqual(self.r.data['checks']['image-candidate'], 'failed')
+        self.assertFalse(self.r.instance_root.exists())
+        self.assertFalse((self.native.parent / 'instance.json').exists())
 
     def launch_fixture(self, fail_probe=False, phase='fixture-tool-exec'):
         """Return captured (stdout, exit) from real publication using fake native boundary.

@@ -1,0 +1,21 @@
+{
+  "version": "2.0.26-mkchad.1",
+  "source_commit": "c0f406d5532e1751a1becca47389de157c03c2b6",
+  "web_sha256": "3c09c4df16575662df1752927f82935e045039fbbb6d5c26e4f020e32287b8b2",
+  "architectures": {
+    "x64": {
+      "sha256": "95fefe0fefb54a5e83ff2a05da8ee72da0c42c2be7444a3e956e204d6c756101",
+      "binary_sha256": "1b70501741481b118f3bdfef075930f747704eb20e3fd14e1aeebb96a5d04747",
+      "helper_sha256": "a02e0cf5a03cf78364ba903d16cfd64b37178128839393f0e84b967f9caeeb84",
+      "source_tree": "eda3681f6e69bc64977cc9ec817ad1bfbd40d238",
+      "execution_profile": "native-x64"
+    },
+    "arm64": {
+      "sha256": "f73e30947a38c6f624dfaf74b2af1c75b877cd9e6cd5d8707fe35105d6b2729f",
+      "binary_sha256": "47c2d38d629efa9d1aca06d7551d7ba1c5a8ae8dd0d32bf6984b7768c6699416",
+      "helper_sha256": "d387f8c9ea902558c605e24e0469bdd9035a89641f2960420c11f53f47da28f7",
+      "source_tree": "c9b6fa8cff0bc36066cb69ac1e30052a28920d02",
+      "execution_profile": "docker-emulated-arm64"
+    }
+  }
+}

@@ -7,7 +7,7 @@ repo=$(git rev-parse --show-toplevel)
 revision=54599d8852362ce83e061b56beaeb5dc78fe83f3
 ppc_revision=$revision
 head_revision=$(git -C "$repo" rev-parse HEAD)
-work=$(mktemp -d /tmp/mkchad-v1/container-tools-runtime-boundary/nvim-tooling.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp/mkchad-v1}/nvim-tooling.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
 fail() {
@@ -69,8 +69,7 @@ assert_builder_commands() {
   printf '%s\n' '#!/usr/bin/env bash' 'exit 97' > "$bin/container-tools"
   printf '%s\n' '#!/usr/bin/env bash' 'exit 98' > "$trap_root/container-tools"
   chmod +x "$bin/container-tools" "$trap_root/container-tools"
-  git init -q "$ambient_git"
-  git -C "$ambient_git" -c user.name=test -c user.email=test@example.invalid commit --allow-empty -qm ambient
+  mkdir -p "$ambient_git/.git/objects"
 
   for architecture in x86 aarch64 ppc64le; do
     image=nvim_container_$architecture
@@ -307,4 +306,5 @@ assert versions["prereq-neovim"] == "0.12.6"
 assert manifest["build_id"] == f"nvim-{versions['prereq-neovim']}-node-{versions['prereq-node']}-opencode-{versions['opencode']}"
 assert "ARG AST_GREP_VERSION=0.50.0" in (repo / "nvim/ppc64le/nvim_container_ppc64le.dockerfile").read_text()
 PY
+python3 -B "$repo/tests/opencode_candidate_test.py"
 printf '%s\n' 'nvim container tooling tests passed'

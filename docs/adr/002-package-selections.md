@@ -339,6 +339,49 @@ paths, so application-driven updates cannot bypass that reviewed user action.
 OpenCode does not publish a Linux PPC64LE binary, so the PPC image intentionally
 omits it rather than carrying an unverified source-build path.
 
+## Local OpenCode v2 Candidate Images (U30)
+
+Production Dockerfiles and `nvim/component-manifest.json` still select the real
+published v1 release above. The immutable
+[`v2.0.26-mkchad.1` package release](https://github.com/krafczyk/opencode/releases/tag/v2.0.26-mkchad.1)
+is now available; the local candidate hashes below retain their original U29
+build identities and are not interchangeable with the later release-CI bytes. The separate
+`nvim/stage_opencode_candidate.py` recipe takes an explicit local U29 tarball and
+architecture, verifies it against `nvim/opencode-candidates.json`, and stages a
+fresh external Docker context. It retains the maintained architecture Dockerfile
+through its existing Fedora, library, Node and container-tools builds; only the
+final release-download/install block and component manifest become candidate
+selections. No additional software, runtime or library is selected.
+
+| Architecture | Local selection | Package SHA-256 | Existing package execution evidence |
+| --- | --- | --- | --- |
+| x86_64 | `opencode-ai-2.0.26-mkchad.1-linux-x64.tgz` | `95fefe0fefb54a5e83ff2a05da8ee72da0c42c2be7444a3e956e204d6c756101` | Native x64 U29 package proof |
+| aarch64 | `opencode-ai-2.0.26-mkchad.1-linux-arm64.tgz` | `f73e30947a38c6f624dfaf74b2af1c75b877cd9e6cd5d8707fe35105d6b2729f` | Operator-selected Docker-emulated ARM64 U29 proof; not native hardware |
+
+Both candidates are compiled Bun `1.4.2`/glibc, full version
+`2.0.26-mkchad.1`, integrated source commit
+`c0f406d5532e1751a1becca47389de157c03c2b6`. Their measured build trees differ:
+x64 `eda3681f6e69bc64977cc9ec817ad1bfbd40d238`, ARM64
+`c9b6fa8cff0bc36066cb69ac1e30052a28920d02`; U29 recorded the reviewed
+post-build tooling/test/documentation deltas. Embedded web SHA-256 is
+`3c09c4df16575662df1752927f82935e045039fbbb6d5c26e4f020e32287b8b2`.
+Exact binary/helper pins and execution-profile labels are in the candidate
+selection file. Package capability metadata remains `source-only`.
+
+The generated build installs the local tarball offline into the embedded Node
+prefix with npm scripts disabled, verifies the Node platform/architecture/major,
+prefix, selected executable, binary hash and full version, and copies a generated
+candidate manifest plus selection record. These build checks run only when an
+operator actually builds the context. A staged context is not an image digest,
+native library/helper proof, TLS proof or GPU qualification. PPC64LE is excluded.
+Writable npm-prefix precedence, shared persistent profiles and CPU/NVIDIA modes
+remain supported; incompatible inherited root/prefix selections now explicitly
+refuse before payload execution rather than silently changing selection.
+
+See [the owning qualification guide](../opencode-v2-qualification.md#u30-exact-local-candidate-images)
+for builds, native prerequisites and evidence limitations. Image qualification
+and production release repinning remain separate operator actions.
+
 ## Java and JDTLS
 
 | Packages | Architectures | Reason |
