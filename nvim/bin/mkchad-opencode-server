@@ -104,6 +104,7 @@ if [[ $lifecycle_command == status ]]; then
     --ct-env "XDG_CACHE_HOME=$cache_dir" \
     --ct-env "XDG_DATA_HOME=$data_home" \
     --ct-env "MSK_NPM_GLOBAL_BASE=$npm_container_base" \
+    --ct-env "OPENCODE_DB=${OPENCODE_DB:-}" \
     --ct-gpu "$gpu_mode" \
     --ct-bootstrap "$script_dir/mkchad-container-bootstrap" \
     -- "$image" /usr/bin/env HOME=/nonexistent \

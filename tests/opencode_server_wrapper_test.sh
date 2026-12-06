@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-unset MKCHAD_GPU MKCHAD_NVIM_EXECUTABLE
+unset MKCHAD_GPU MKCHAD_NVIM_EXECUTABLE OPENCODE_DB
 
 # Third argument explicitly authorizes an alternate disposable build root.
 # shellcheck source=tests/wrapper_test_root.sh
@@ -104,6 +104,7 @@ cat > "$fake/nvim" <<'EOF'
 log=${MKCHAD_TEST_NVIM_LOG:-"${XDG_CONFIG_HOME%/*}/nvim.log"}
 printf '%s\n' "$@" > "$log"
 printf 'marker=%s home=%s state=%s runtime=%s cache=%s data=%s base=%s root=%s prefix=%s config=%s log=%s path=%s\n' "${MKCHAD_NVIM_IMAGE:-}" "${HOME:-}" "${XDG_STATE_HOME:-}" "${XDG_RUNTIME_DIR:-}" "${XDG_CACHE_HOME:-}" "${XDG_DATA_HOME:-}" "${MSK_NPM_GLOBAL_BASE:-}" "${MSK_NPM_GLOBAL_ROOT:-}" "${NPM_CONFIG_PREFIX:-}" "${OPENCODE_CONFIG:-}" "${NVIM_LOG_FILE:-}" "$PATH" >> "$log"
+printf 'database=%s\n' "${OPENCODE_DB:-}" >> "$log"
 exit 19
 EOF
 cat > "$fake/node" <<'EOF'
@@ -178,15 +179,16 @@ mapfile -t runtime_argv < "$status_log"
   && ${runtime_argv[11]} == --ct-env && ${runtime_argv[12]} == "XDG_CACHE_HOME=$home/.local/cache" \
   && ${runtime_argv[13]} == --ct-env && ${runtime_argv[14]} == "XDG_DATA_HOME=$home/.local/share" \
   && ${runtime_argv[15]} == --ct-env && ${runtime_argv[16]} == MSK_NPM_GLOBAL_BASE=/opt/msk/npm-global \
-  && ${runtime_argv[17]} == --ct-gpu && ${runtime_argv[18]} == nvidia \
-  && ${runtime_argv[19]} == --ct-bootstrap && ${runtime_argv[20]} == "$package_bin/mkchad-container-bootstrap" \
-  && ${runtime_argv[21]} == -- && ${runtime_argv[22]} == "$image" \
-  && ${runtime_argv[23]} == /usr/bin/env && ${runtime_argv[24]} == HOME=/nonexistent \
-  && ${runtime_argv[25]} == "$package_bin/mkchad-opencode-server-image" && ${runtime_argv[26]} == status \
-  && ${runtime_argv[27]} == --json && ${runtime_argv[28]} == --host-evidence-v1 ]] || {
+  && ${runtime_argv[17]} == --ct-env && ${runtime_argv[18]} == OPENCODE_DB= \
+  && ${runtime_argv[19]} == --ct-gpu && ${runtime_argv[20]} == nvidia \
+  && ${runtime_argv[21]} == --ct-bootstrap && ${runtime_argv[22]} == "$package_bin/mkchad-container-bootstrap" \
+  && ${runtime_argv[23]} == -- && ${runtime_argv[24]} == "$image" \
+  && ${runtime_argv[25]} == /usr/bin/env && ${runtime_argv[26]} == HOME=/nonexistent \
+  && ${runtime_argv[27]} == "$package_bin/mkchad-opencode-server-image" && ${runtime_argv[28]} == status \
+  && ${runtime_argv[29]} == --json && ${runtime_argv[30]} == --host-evidence-v1 ]] || {
   printf '%s\n' 'status foreground transport argv changed' >&2; exit 1;
 }
-python3 - "${runtime_argv[29]}" "$fake/singularity-real" <<'PY'
+python3 - "${runtime_argv[31]}" "$fake/singularity-real" <<'PY'
 import base64
 import json
 import os
@@ -213,6 +215,17 @@ PY
   printf '%s\n' 'status did not preserve its clean-home XDG environment in the image' >&2; exit 1;
 }
 
+for database in 'opencode-stable.db' "$work/database with spaces.db"; do
+  set +e
+  env -u SINGULARITY_CONTAINER -u APPTAINER_CONTAINER "${base_env[@]}" \
+    "OPENCODE_DB=$database" "$installed_wrapper" status --json
+  database_status=$?
+  set -e
+  [[ $database_status -eq 19 && $(<"$nvim_log") == *"database=$database"* ]] || {
+    printf '%s\n' 'foreground status did not forward OPENCODE_DB through its clean environment' >&2; exit 1;
+  }
+done
+
 rm -f "$launcher_log"
 set +e
 env -u SINGULARITY_CONTAINER -u APPTAINER_CONTAINER "${base_env[@]}" CT_ROOT="$alternate_link" \
@@ -223,7 +236,7 @@ set -e
   printf '%s\n' 'status did not use the canonical checkout-shaped CT_ROOT' >&2; exit 1;
 }
 mapfile -t alternate_status_argv < "$status_log"
-[[ ${alternate_status_argv[20]} == "$package_bin/mkchad-container-bootstrap" ]] || {
+[[ ${alternate_status_argv[22]} == "$package_bin/mkchad-container-bootstrap" ]] || {
   printf '%s\n' 'CT_ROOT redirected the launcher-relative server bootstrap' >&2; exit 1;
 }
 
@@ -427,12 +440,13 @@ mapfile -t mkchad_runtime_argv < "$runtime_log"
   && ${mkchad_runtime_argv[13]} == --ct-env && ${mkchad_runtime_argv[14]} == "XDG_STATE_HOME=$state_default" \
   && ${mkchad_runtime_argv[21]} == --ct-env && ${mkchad_runtime_argv[22]} == MSK_NPM_GLOBAL_BASE=/opt/msk/npm-global \
   && ${mkchad_runtime_argv[23]} == --ct-env && ${mkchad_runtime_argv[24]} == "OPENCODE_CONFIG=$config/mkchad/opencode.jsonc" \
-  && ${mkchad_runtime_argv[25]} == --ct-gpu && ${mkchad_runtime_argv[26]} == nvidia \
-  && ${mkchad_runtime_argv[27]} == --ct-bootstrap && ${mkchad_runtime_argv[28]} == "$package_bin/mkchad-container-bootstrap" \
-  && ${mkchad_runtime_argv[29]} == -- && ${mkchad_runtime_argv[30]} == "$image" \
-  && ${mkchad_runtime_argv[31]} == --mkchad-payload-cwd \
-  && ${mkchad_runtime_argv[33]} == -- && ${mkchad_runtime_argv[34]} == --mkchad-nvim \
-  && ${mkchad_runtime_argv[35]} == 'file with spaces' ]] || {
+  && ${mkchad_runtime_argv[25]} == --ct-env && ${mkchad_runtime_argv[26]} == OPENCODE_DB= \
+  && ${mkchad_runtime_argv[27]} == --ct-gpu && ${mkchad_runtime_argv[28]} == nvidia \
+  && ${mkchad_runtime_argv[29]} == --ct-bootstrap && ${mkchad_runtime_argv[30]} == "$package_bin/mkchad-container-bootstrap" \
+  && ${mkchad_runtime_argv[31]} == -- && ${mkchad_runtime_argv[32]} == "$image" \
+  && ${mkchad_runtime_argv[33]} == --mkchad-payload-cwd \
+  && ${mkchad_runtime_argv[35]} == -- && ${mkchad_runtime_argv[36]} == --mkchad-nvim \
+  && ${mkchad_runtime_argv[37]} == 'file with spaces' ]] || {
   printf '%s\n' 'MkChad launcher did not use the shared persistent instance contract' >&2; exit 1;
 }
 
@@ -550,6 +564,44 @@ mapfile -t shell_profile_argv < "$work/nvim-shell-persistent-profile.log"
   printf '%s\n' 'nvim_shell payload did not retain its caller arguments and working directory' >&2; exit 1;
 }
 
+for launcher in "$installed_wrapper" "$installed_mkchad" "$installed_nvim" "$installed_nvim_shell"; do
+  for database in 'opencode-stable.db' "$work/database with spaces.db"; do
+    set +e
+    env -u SINGULARITY_CONTAINER -u APPTAINER_CONTAINER "${base_env[@]}" \
+      "OPENCODE_DB=$database" CT_ROOT="$alternate_link" "$launcher" start --json
+    database_status=$?
+    set -e
+    [[ $database_status -eq 23 ]] || { printf '%s\n' 'database launch did not dispatch' >&2; exit 1; }
+    mapfile -t database_argv < "$runtime_log"
+    database_forwarded=0
+    for ((index = 1; index < ${#database_argv[@]}; index++)); do
+      if [[ ${database_argv[index - 1]} == --ct-env && ${database_argv[index]} == "OPENCODE_DB=$database" ]]; then
+        database_forwarded=1
+      fi
+    done
+    [[ $database_forwarded == 1 && $(persistent_identity "$runtime_log") == "$server_identity" ]] || {
+      printf '%s\n' 'database override was lost or changed persistent instance identity' >&2; exit 1;
+    }
+  done
+done
+
+set +e
+env -u SINGULARITY_CONTAINER -u APPTAINER_CONTAINER "${base_env[@]}" OPENCODE_DB= \
+  CT_ROOT="$alternate_link" "$installed_wrapper" start --json
+empty_database_status=$?
+set -e
+[[ $empty_database_status -eq 23 && $(<"$runtime_log") == *$'OPENCODE_DB=\n'* ]] || {
+  printf '%s\n' 'empty database override did not preserve native/file selection' >&2; exit 1;
+}
+env "${base_env[@]}" OPENCODE_DB= "$bin/mkchad-container-bootstrap" \
+  python3 -c 'import os; assert "OPENCODE_DB" not in os.environ' || {
+  printf '%s\n' 'bootstrap left an empty database filename for native OpenCode' >&2; exit 1;
+}
+env "${base_env[@]}" "OPENCODE_DB=$work/database with spaces.db" "$bin/mkchad-container-bootstrap" \
+  python3 -c 'import os, sys; assert os.environ["OPENCODE_DB"] == sys.argv[1]' "$work/database with spaces.db" || {
+  printf '%s\n' 'bootstrap changed the database override' >&2; exit 1;
+}
+
 cpu_identity=
 for launcher in "$installed_wrapper" "$installed_mkchad" "$installed_nvim" "$installed_nvim_shell"; do
   set +e
@@ -624,9 +676,10 @@ mapfile -t custom_runtime_argv < "$runtime_log"
   && ${custom_runtime_argv[16]} == "XDG_STATE_HOME=$custom_state" \
   && ${custom_runtime_argv[25]} == --ct-env \
   && ${custom_runtime_argv[26]} == "OPENCODE_CONFIG=$config/mkchad/opencode.jsonc" \
-  && ${custom_runtime_argv[27]} == --ct-gpu && ${custom_runtime_argv[28]} == nvidia \
-  && ${custom_runtime_argv[29]} == --ct-bootstrap \
-  && ${custom_runtime_argv[37]} == start && ${custom_runtime_argv[38]} == --json ]] || {
+  && ${custom_runtime_argv[27]} == --ct-env && ${custom_runtime_argv[28]} == OPENCODE_DB= \
+  && ${custom_runtime_argv[29]} == --ct-gpu && ${custom_runtime_argv[30]} == nvidia \
+  && ${custom_runtime_argv[31]} == --ct-bootstrap \
+  && ${custom_runtime_argv[39]} == start && ${custom_runtime_argv[40]} == --json ]] || {
   printf '%s\n' 'custom state root was not forwarded and bound identically' >&2; exit 1;
 }
 cp "$runtime_log" "$work/custom-server-persistent-profile.log"
@@ -729,6 +782,7 @@ env "${base_env[@]}" \
   MSK_NPM_GLOBAL_ROOT=/opt/msk/npm-global/linux-x64-node24 \
   NPM_CONFIG_PREFIX=/opt/msk/npm-global/linux-x64-node24 \
   OPENCODE_CONFIG="$config/mkchad/opencode.jsonc" \
+  OPENCODE_DB=opencode-stable.db \
   PATH="/opt/msk/npm-global/linux-x64-node24/bin:$fake:$PATH" \
   "$installed_image_command" status --json
 container_status=$?
@@ -744,6 +798,9 @@ mapfile -t nvim_argv < "$nvim_log"
 }
 [[ $(<"$nvim_log") == *"path=/opt/msk/npm-global/linux-x64-node24/bin:"* ]] || {
   printf '%s\n' 'in-container invocation did not prioritize side-installed tools' >&2; exit 1;
+}
+[[ $(<"$nvim_log") == *'database=opencode-stable.db'* ]] || {
+  printf '%s\n' 'in-image companion discarded OPENCODE_DB' >&2; exit 1;
 }
 
 rm "$nvim_log"

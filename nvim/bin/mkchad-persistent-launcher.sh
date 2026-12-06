@@ -19,6 +19,8 @@ mkchad_gpu_mode() {
 # payload passed to the bootstrap. Payload command, environment, and working
 # directory are deliberately after the profile separator and do not select an
 # instance. MKCHAD_GPU defaults to nvidia; none selects a distinct CPU profile.
+# OPENCODE_DB is forwarded per payload without changing that identity; empty
+# clears a previous instance's selection in the bootstrap.
 # Returns nonzero before dispatch on invalid GPU mode or host setup; otherwise
 # replaces the caller with the persistent container dispatcher.
 mkchad_persistent_exec() {
@@ -78,6 +80,7 @@ mkchad_persistent_exec() {
     --ct-env "XDG_DATA_HOME=$data_home" \
     --ct-env "MSK_NPM_GLOBAL_BASE=$npm_container_base" \
     --ct-env "OPENCODE_CONFIG=$opencode_config" \
+    --ct-env "OPENCODE_DB=${OPENCODE_DB:-}" \
     --ct-gpu "$gpu_mode" \
     --ct-bootstrap "$mkchad_persistent_bootstrap" \
     -- "$image" --mkchad-payload-cwd "$payload_cwd" -- "$@"

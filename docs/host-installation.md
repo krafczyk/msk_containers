@@ -96,6 +96,31 @@ as `-c COMMAND` without changing the persistent profile identity.
 not share or create a persistent instance. Its host evidence reports the
 selected runtime family and the identity of the exact selected executable.
 
+### Managed OpenCode database selection
+
+A non-empty `OPENCODE_DB` is explicitly forwarded into the container by all four
+persistent launchers and by foreground `mkchad-opencode-server status`. It is a
+payload setting, not a separate persistent-instance identity. Relative filenames
+resolve under OpenCode's XDG data directory; unset/empty caller values explicitly
+clear a previous instance selection, and the bootstrap removes the empty bridge
+before invoking native OpenCode. Absolute paths must already be
+visible through the ordinary mounts. No extra database bind or file operation is
+performed. For the authoritative history selected by the current stable release:
+
+```bash
+OPENCODE_DB=opencode-stable.db mkchad-opencode-server start
+```
+
+Alternatively set `"database": "opencode-stable.db"` beside `password` in the
+existing protected mode-0600
+`${XDG_CONFIG_HOME:-$HOME/.config}/mkchad/opencode-server.json`. A non-empty
+environment value overrides the file. This requires the corresponding MkChad
+lifecycle revision, not just updated shell launchers. Omission preserves native
+database selection; neither mechanism renames, migrates or merges history.
+Stop an existing backend before intentionally changing its database and restart
+clients to reload settings. These are managed-launcher settings, not native
+`opencode.jsonc` fields.
+
 ### NVIDIA GPUs
 
 Host `mkchad`, `nvim`, `nvim_shell`, and `mkchad-opencode-server` launches default

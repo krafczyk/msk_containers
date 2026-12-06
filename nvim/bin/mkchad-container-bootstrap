@@ -9,6 +9,10 @@ set -euo pipefail
 program=${0##*/}
 npm_base=${MSK_NPM_GLOBAL_BASE:-/opt/msk/npm-global}
 
+# An unset caller selection is bridged as empty to clear stale instance state;
+# native OpenCode needs the variable absent, not an empty filename.
+[[ -n ${OPENCODE_DB:-} ]] || unset OPENCODE_DB
+
 die() {
   printf '%s: %s\n' "$program" "$*" >&2
   exit 1
