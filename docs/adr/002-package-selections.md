@@ -308,7 +308,7 @@ there without an upstream PPC64LE release.
 ## Verified OpenCode Release
 
 The x86 and ARM images install the public MkChad OpenCode release
-`2.5.1-mkchad.1`, tagged at commit `a63d353ed98fed6215b9fd55aea3c126802f281f`.
+`2.5.1-mkchad.2`, tagged at commit `52b6903f6f9fdad824f2ff16c033b2c69051aabf`.
 The Dockerfiles download only the architecture-specific GitHub release tarball
 over HTTPS with failure-preserving curl options, verify its pinned SHA-256 before
 global npm installation, and require `opencode --version` to equal the release
@@ -316,11 +316,17 @@ version.
 
 | Architecture | Release asset | SHA-256 |
 | --- | --- | --- |
-| x86_64 | `opencode-ai-2.5.1-mkchad.1-linux-x64.tgz` | `26e2e41d7a5fefd7cca61c1dadd6bd22fe106ee35413e9972d5706a850f1dc78` |
-| aarch64 | `opencode-ai-2.5.1-mkchad.1-linux-arm64.tgz` | `feaa3958ddee5f499e64549911735cc5e1a14d2f16483ebd415a8ca50ee5ca63` |
+| x86_64 | `opencode-ai-2.5.1-mkchad.2-linux-x64.tgz` | `ada2548a66150ba6f4637b3dde3e325e1eb9987115a3f2d634af9af27e8ee012` |
+| aarch64 | `opencode-ai-2.5.1-mkchad.2-linux-arm64.tgz` | `5cd11caf5eabce03a3c879c9a9b3b4e030849010a7eded88e7b84750e9af1292` |
 
 Both downloaded release archives match the release's `SHA256SUMS` and GitHub
 asset digests. Their package metadata and binary digests were also checked.
+The immutable `.2` release restores the shared native TUI capture interface
+required by the direct session-controls adapter; `.1` lacks that interface.
+Both native build/install/version/updater gates passed in the release workflow.
+The downloaded x64 package also passed all five controls in an isolated real
+TUI with retained history and no additional provider work. ARM64 control parity
+and live deployment remain separate qualification.
 The selected release preserves MkChad's native-v2 integrations and
 `compaction.max_tokens`; Schumann's source configuration selects 500000 with
 native `buffer`/`keep.tokens` settings.

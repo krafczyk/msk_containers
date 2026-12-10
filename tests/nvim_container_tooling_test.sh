@@ -295,8 +295,8 @@ hashes = {
     "aarch64": "54328bbc2d9c8e0c9f892c544d66c57a83b84139e34909e5ee81758f1ac8fda7",
 }
 opencode_hashes = {
-    "x86": "26e2e41d7a5fefd7cca61c1dadd6bd22fe106ee35413e9972d5706a850f1dc78",
-    "aarch64": "feaa3958ddee5f499e64549911735cc5e1a14d2f16483ebd415a8ca50ee5ca63",
+    "x86": "ada2548a66150ba6f4637b3dde3e325e1eb9987115a3f2d634af9af27e8ee012",
+    "aarch64": "5cd11caf5eabce03a3c879c9a9b3b4e030849010a7eded88e7b84750e9af1292",
 }
 for arch in hashes:
     text = (repo / f"nvim/{arch}/nvim_container_{arch}.dockerfile").read_text()

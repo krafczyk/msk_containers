@@ -231,10 +231,10 @@ RUN set -eux; \
 
 # Baseline tools make a fresh MkChad launch work before a user-managed runtime
 # update has been installed.  The latter takes precedence when mounted.
-ARG OPENCODE_VERSION=2.5.1-mkchad.1
-ARG OPENCODE_RELEASE_BASE=https://github.com/krafczyk/opencode/releases/download/v2.5.1-mkchad.1
-ARG OPENCODE_ASSET=opencode-ai-2.5.1-mkchad.1-linux-arm64.tgz
-ARG OPENCODE_SHA256=feaa3958ddee5f499e64549911735cc5e1a14d2f16483ebd415a8ca50ee5ca63
+ARG OPENCODE_VERSION=2.5.1-mkchad.2
+ARG OPENCODE_RELEASE_BASE=https://github.com/krafczyk/opencode/releases/download/v2.5.1-mkchad.2
+ARG OPENCODE_ASSET=opencode-ai-2.5.1-mkchad.2-linux-arm64.tgz
+ARG OPENCODE_SHA256=5cd11caf5eabce03a3c879c9a9b3b4e030849010a7eded88e7b84750e9af1292
 
 # Keep the reviewed package in Node's embedded immutable prefix. The mounted
 # user prefix remains earlier on PATH at runtime and can intentionally override it.
