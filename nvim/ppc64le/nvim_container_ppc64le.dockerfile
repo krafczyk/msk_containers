@@ -24,15 +24,15 @@ RUN dnf update -y && \
 
 RUN set -eux; \
     git clone https://github.com/krafczyk/container_tools.git /tmp/container-tools; \
-    git -C /tmp/container-tools checkout --detach 54599d8852362ce83e061b56beaeb5dc78fe83f3; \
-    test "$(git -C /tmp/container-tools rev-parse HEAD)" = 54599d8852362ce83e061b56beaeb5dc78fe83f3; \
+    git -C /tmp/container-tools checkout --detach 281a1e64e48d656e7c82a6ca0281d4eedba1d16c; \
+    test "$(git -C /tmp/container-tools rev-parse HEAD)" = 281a1e64e48d656e7c82a6ca0281d4eedba1d16c; \
     cmake -S /tmp/container-tools -B /tmp/container-tools-build \
       -D CMAKE_BUILD_TYPE=Release -D CONTAINER_TOOLS_STATIC=ON \
       -D CMAKE_C_COMPILER=gcc; \
     cmake --build /tmp/container-tools-build; \
     cmake --install /tmp/container-tools-build --prefix /opt/msk/container-tools; \
-    /opt/msk/container-tools/bin/container-tools --version | grep -Fq 54599d8852362ce83e061b56beaeb5dc78fe83f3; \
-    /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"source_commit":"54599d8852362ce83e061b56beaeb5dc78fe83f3"'; \
+    /opt/msk/container-tools/bin/container-tools --version | grep -Fq 281a1e64e48d656e7c82a6ca0281d4eedba1d16c; \
+    /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"source_commit":"281a1e64e48d656e7c82a6ca0281d4eedba1d16c"'; \
     /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"mount_plan_grammar":"ct-mount-plan-v1"'; \
     ! readelf -d /opt/msk/container-tools/bin/container-tools | grep -Eq 'NEEDED|INTERP'; \
     rm -rf /tmp/container-tools /tmp/container-tools-build

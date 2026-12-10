@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-07-16
 - Dependency refresh: 2026-10-10
+- MkChad runtime alignment: 2026-12-10
 
 ## Context
 
@@ -123,15 +124,17 @@ Every maintained Dockerfile owns the `container-tools` source selection. It
 clones `https://github.com/krafczyk/container_tools.git`, checks out a reviewed
 full commit, verifies detached `HEAD`, then configures, builds, and installs the
 static executable with CMake under `/opt/msk/container-tools`. All maintained
-architectures select `54599d8852362ce83e061b56beaeb5dc78fe83f3`;
+architectures select `281a1e64e48d656e7c82a6ca0281d4eedba1d16c`;
 x86_64 and aarch64 use `musl-gcc`, while PPC64LE uses GCC and `glibc-static`.
 Each Dockerfile verifies the compiled human and JSON version identity,
 including its source commit and `ct-mount-plan-v1` grammar, before removing its
 temporary source and build directories.
 
-This revision adds explicit `--ct-gpu none|nvidia` support to foreground and
-persistent SingularityCE/Apptainer launches, with mode-separated instance
-identity. MkChad host launchers select NVIDIA by default and accept
+This revision retains explicit `--ct-gpu none|nvidia` support and includes the
+PRoot child-stdio/null-device fixes and backend-fallback diagnostics already
+selected by the host's nested tools checkout. Foreground and persistent
+SingularityCE/Apptainer launches retain mode-separated instance identity.
+MkChad host launchers select NVIDIA by default and accept
 `MKCHAD_GPU=none` for CPU-only operation. Native runtimes supply host device and
 driver-library bindings; this selection adds no CUDA toolkit or GPU allocation.
 
@@ -305,7 +308,7 @@ there without an upstream PPC64LE release.
 ## Verified OpenCode Release
 
 The x86 and ARM images install the public MkChad OpenCode release
-`1.18.35-mkchad.2`, built from commit `6356184ac960c833dab7880edfac73c2d0c59935`.
+`2.5.1-mkchad.1`, tagged at commit `a63d353ed98fed6215b9fd55aea3c126802f281f`.
 The Dockerfiles download only the architecture-specific GitHub release tarball
 over HTTPS with failure-preserving curl options, verify its pinned SHA-256 before
 global npm installation, and require `opencode --version` to equal the release
@@ -313,21 +316,18 @@ version.
 
 | Architecture | Release asset | SHA-256 |
 | --- | --- | --- |
-| x86_64 | `opencode-ai-1.18.35-mkchad.2-linux-x64.tgz` | `574d331bda7441c02b441376593101c40cda95bf939c1f5faebe0bc482bfaaf1` |
-| aarch64 | `opencode-ai-1.18.35-mkchad.2-linux-arm64.tgz` | `745e0715b52adaa5b94e2d73d59b574b73dc36952f717b3b3613bf8d8c95379f` |
+| x86_64 | `opencode-ai-2.5.1-mkchad.1-linux-x64.tgz` | `26e2e41d7a5fefd7cca61c1dadd6bd22fe106ee35413e9972d5706a850f1dc78` |
+| aarch64 | `opencode-ai-2.5.1-mkchad.1-linux-arm64.tgz` | `feaa3958ddee5f499e64549911735cc5e1a14d2f16483ebd415a8ca50ee5ca63` |
 
-Native x64 and ARM64 rehearsal [38029411371](https://github.com/krafczyk/opencode/actions/runs/38029411371)
-and publication [38029629696](https://github.com/krafczyk/opencode/actions/runs/38029629696)
-passed, including npm installation, exact version checks, and managed-upgrade
-refusal. GitHub release `408713970` is published and immutable. Independently
-downloaded assets pass `SHA256SUMS` and match rehearsal bytes exactly.
-
-This revision adds `compaction.max_tokens`, a positive-integer V1 automatic-
-compaction ceiling that defaults to 180000. Hosts can select 360000 while
-retaining lower model-limit thresholds, reserved headroom, and retained history.
-Adopting the setting requires the new binary and an OpenCode server restart.
-These verified package pins define the next container build inputs; they do not
-establish that a new Docker/SIF image has been built or installed.
+Both downloaded release archives match the release's `SHA256SUMS` and GitHub
+asset digests. Their package metadata and binary digests were also checked.
+The selected release preserves MkChad's native-v2 integrations and
+`compaction.max_tokens`; Schumann's source configuration selects 500000 with
+native `buffer`/`keep.tokens` settings.
+These package pins define future container build inputs, not a completed
+Docker/SIF build, ARM execution trial, or live installation. The admitted base
+SIF remains at its historical v1 identity; the developer's separately pinned
+writable-prefix runtime supplies v2 until a new image is built and qualified.
 
 The verified package is installed in the embedded Node.js global prefix beneath
 `/nvim`, which is an immutable image baseline. At runtime,
@@ -341,8 +341,8 @@ omits it rather than carrying an unverified source-build path.
 
 ## Local OpenCode v2 Candidate Images (U30)
 
-Production Dockerfiles and `nvim/component-manifest.json` still select the real
-published v1 release above. The immutable
+The records below describe historical U29/U30 candidates, not the current
+published-release selection above. The
 [`v2.0.26-mkchad.1` package release](https://github.com/krafczyk/opencode/releases/tag/v2.0.26-mkchad.1)
 is now available; the local candidate hashes below retain their original U29
 build identities and are not interchangeable with the later release-CI bytes. The separate
@@ -379,8 +379,8 @@ remain supported; incompatible inherited root/prefix selections now explicitly
 refuse before payload execution rather than silently changing selection.
 
 See [the owning qualification guide](../opencode-v2-qualification.md#u30-exact-local-candidate-images)
-for builds, native prerequisites and evidence limitations. Image qualification
-and production release repinning remain separate operator actions.
+for builds, native prerequisites and evidence limitations. Historical candidate
+evidence does not qualify images built from the current release pins.
 
 ## Java and JDTLS
 

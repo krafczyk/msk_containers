@@ -217,24 +217,24 @@ RUN set -eux; \
 # Build/install container-tools
 RUN set -eux; \
     git clone https://github.com/krafczyk/container_tools.git /tmp/container-tools; \
-    git -C /tmp/container-tools checkout --detach 54599d8852362ce83e061b56beaeb5dc78fe83f3; \
-    test "$(git -C /tmp/container-tools rev-parse HEAD)" = 54599d8852362ce83e061b56beaeb5dc78fe83f3; \
+    git -C /tmp/container-tools checkout --detach 281a1e64e48d656e7c82a6ca0281d4eedba1d16c; \
+    test "$(git -C /tmp/container-tools rev-parse HEAD)" = 281a1e64e48d656e7c82a6ca0281d4eedba1d16c; \
     cmake -S /tmp/container-tools -B /tmp/container-tools-build \
       -D CMAKE_BUILD_TYPE=Release -D CONTAINER_TOOLS_STATIC=ON \
       -D CMAKE_C_COMPILER=musl-gcc; \
     cmake --build /tmp/container-tools-build; \
     cmake --install /tmp/container-tools-build --prefix /opt/msk/container-tools; \
-    /opt/msk/container-tools/bin/container-tools --version | grep -Fq 54599d8852362ce83e061b56beaeb5dc78fe83f3; \
-    /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"source_commit":"54599d8852362ce83e061b56beaeb5dc78fe83f3"'; \
+    /opt/msk/container-tools/bin/container-tools --version | grep -Fq 281a1e64e48d656e7c82a6ca0281d4eedba1d16c; \
+    /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"source_commit":"281a1e64e48d656e7c82a6ca0281d4eedba1d16c"'; \
     /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"mount_plan_grammar":"ct-mount-plan-v1"'; \
     rm -rf /tmp/container-tools /tmp/container-tools-build
 
 # Baseline tools make a fresh MkChad launch work before a user-managed runtime
 # update has been installed.  The latter takes precedence when mounted.
-ARG OPENCODE_VERSION=1.18.35-mkchad.2
-ARG OPENCODE_RELEASE_BASE=https://github.com/krafczyk/opencode/releases/download/v1.18.35-mkchad.2
-ARG OPENCODE_ASSET=opencode-ai-1.18.35-mkchad.2-linux-arm64.tgz
-ARG OPENCODE_SHA256=745e0715b52adaa5b94e2d73d59b574b73dc36952f717b3b3613bf8d8c95379f
+ARG OPENCODE_VERSION=2.5.1-mkchad.1
+ARG OPENCODE_RELEASE_BASE=https://github.com/krafczyk/opencode/releases/download/v2.5.1-mkchad.1
+ARG OPENCODE_ASSET=opencode-ai-2.5.1-mkchad.1-linux-arm64.tgz
+ARG OPENCODE_SHA256=feaa3958ddee5f499e64549911735cc5e1a14d2f16483ebd415a8ca50ee5ca63
 
 # Keep the reviewed package in Node's embedded immutable prefix. The mounted
 # user prefix remains earlier on PATH at runtime and can intentionally override it.

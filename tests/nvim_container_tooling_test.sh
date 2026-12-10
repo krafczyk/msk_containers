@@ -4,7 +4,7 @@
 set -euo pipefail
 
 repo=$(git rev-parse --show-toplevel)
-revision=54599d8852362ce83e061b56beaeb5dc78fe83f3
+revision=281a1e64e48d656e7c82a6ca0281d4eedba1d16c
 ppc_revision=$revision
 head_revision=$(git -C "$repo" rev-parse HEAD)
 work=$(mktemp -d "${TMPDIR:-/tmp/mkchad-v1}/nvim-tooling.XXXXXX")
@@ -148,6 +148,8 @@ singularity <build> <--force> <--fakeroot> <$repo/nvim/$architecture/${image}_g$
 assert_definition_owned_builds() {
   local architecture dockerfile definition compiler expected_revision pin
   local -a pins=()
+  [[ $(git -C "$repo" rev-parse HEAD:container_tools) == "$revision" ]] ||
+    fail 'image and nested container-tools source pins differ'
   for architecture in x86 aarch64 ppc64le; do
     dockerfile="$repo/nvim/$architecture/nvim_container_${architecture}.dockerfile"
     definition="$repo/nvim/$architecture/nvim_container_${architecture}.def"
@@ -292,12 +294,20 @@ hashes = {
     "x86": "36368faef7527875d5ffa52e53cd48021741f2a83eb6208a8dd64068d422a913",
     "aarch64": "54328bbc2d9c8e0c9f892c544d66c57a83b84139e34909e5ee81758f1ac8fda7",
 }
+opencode_hashes = {
+    "x86": "26e2e41d7a5fefd7cca61c1dadd6bd22fe106ee35413e9972d5706a850f1dc78",
+    "aarch64": "feaa3958ddee5f499e64549911735cc5e1a14d2f16483ebd415a8ca50ee5ca63",
+}
 for arch in hashes:
     text = (repo / f"nvim/{arch}/nvim_container_{arch}.dockerfile").read_text()
     pins = dict(re.findall(r"^(?:ARG|ENV) (\w+)=(\S+)$", text, re.M))
     for name, value in expected.items():
         assert pins.get(name) == value, f"{arch}: {name} drifted"
     assert pins["BUN_SHA256"] == hashes[arch], f"{arch}: Bun checksum drifted"
+    cpu = "x64" if arch == "x86" else "arm64"
+    assert pins["OPENCODE_ASSET"] == f"opencode-ai-{versions['opencode']}-linux-{cpu}.tgz"
+    assert pins["OPENCODE_RELEASE_BASE"] == f"https://github.com/krafczyk/opencode/releases/download/v{versions['opencode']}"
+    assert pins["OPENCODE_SHA256"] == opencode_hashes[arch], f"{arch}: OpenCode checksum drifted"
     assert f"--branch v{versions['prereq-neovim']} https://github.com/neovim/neovim" in text
     assert "--branch 3.19.1 https://github.com/LuaLS/lua-language-server" in text
     assert "selenium==4.51.0" in text
