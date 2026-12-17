@@ -124,7 +124,7 @@ Every maintained Dockerfile owns the `container-tools` source selection. It
 clones `https://github.com/krafczyk/container_tools.git`, checks out a reviewed
 full commit, verifies detached `HEAD`, then configures, builds, and installs the
 static executable with CMake under `/opt/msk/container-tools`. All maintained
-architectures select `281a1e64e48d656e7c82a6ca0281d4eedba1d16c`;
+architectures select `0ca03a4eabdac0ec49784321756660e5b7016c20`;
 x86_64 and aarch64 use `musl-gcc`, while PPC64LE uses GCC and `glibc-static`.
 Each Dockerfile verifies the compiled human and JSON version identity,
 including its source commit and `ct-mount-plan-v1` grammar, before removing its
@@ -137,6 +137,15 @@ SingularityCE/Apptainer launches retain mode-separated instance identity.
 MkChad host launchers select NVIDIA by default and accept
 `MKCHAD_GPU=none` for CPU-only operation. Native runtimes supply host device and
 driver-library bindings; this selection adds no CUDA toolkit or GPU allocation.
+
+This selection also applies explicit absolute `--exclude-path` options from
+`ct_mount.conf` and `MOUNT_DETECTOR_ARGS` before automatic host projection
+resolves or traverses excluded trees, including on cold startup after reboot.
+Projection cache identity includes that exclusion policy. This avoids the
+observed Delta `/infinia` metadata stall despite an existing detector exclusion;
+it does not repair the underlying `redfs` mount. Local verification passed all
+41 static musl CTests and focused mount/projection ASan/UBSan tests. Image
+rebuilds, non-x86 execution, and real Delta launch qualification remain pending.
 
 The installed `bin/` directory is near the front of the image `PATH`. No image
 build script resolves, bootstraps, stages, or invokes a host `container-tools`
