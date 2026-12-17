@@ -124,7 +124,7 @@ Every maintained Dockerfile owns the `container-tools` source selection. It
 clones `https://github.com/krafczyk/container_tools.git`, checks out a reviewed
 full commit, verifies detached `HEAD`, then configures, builds, and installs the
 static executable with CMake under `/opt/msk/container-tools`. All maintained
-architectures select `0ca03a4eabdac0ec49784321756660e5b7016c20`;
+architectures select `759ca253ddf88ac6159195b4557eb1040cccd8f0`;
 x86_64 and aarch64 use `musl-gcc`, while PPC64LE uses GCC and `glibc-static`.
 Each Dockerfile verifies the compiled human and JSON version identity,
 including its source commit and `ct-mount-plan-v1` grammar, before removing its
@@ -146,6 +146,19 @@ observed Delta `/infinia` metadata stall despite an existing detector exclusion;
 it does not repair the underlying `redfs` mount. Local verification passed all
 41 static musl CTests and focused mount/projection ASan/UBSan tests. Image
 rebuilds, non-x86 execution, and real Delta launch qualification remain pending.
+
+This revision adds best-effort per-invocation startup evidence beneath
+`${XDG_DATA_HOME:-$HOME/.local/share}/container_tools/startup_logs/`.
+Redacted JSONL events distinguish projection filesystem work, layout rejection,
+backend probes, and fallback decisions; raw backend output and payload arguments
+are not retained. `CT_STARTUP_LOG=0` disables recording and
+`CT_STARTUP_LOG_DETAILS=1` opts into exact path breadcrumbs. Logging uses existing
+writable directories without ownership/mode admission or permission repair;
+recording failures warn without refusing startup. Synchronous filesystem stalls
+remain possible. Verification passed all 47 static musl CTests and 9 focused
+Clang ASan/UBSan tests, including closed standard streams, file-size limits,
+write failures, interruptions, and preservation of the layout timeout budget.
+No image rebuild, deployment, or real Delta validation was performed.
 
 The installed `bin/` directory is near the front of the image `PATH`. No image
 build script resolves, bootstraps, stages, or invokes a host `container-tools`

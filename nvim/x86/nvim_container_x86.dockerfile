@@ -211,15 +211,15 @@ RUN set -eux; \
 # Build/install container-tools
 RUN set -eux; \
     git clone https://github.com/krafczyk/container_tools.git /tmp/container-tools; \
-    git -C /tmp/container-tools checkout --detach 0ca03a4eabdac0ec49784321756660e5b7016c20; \
-    test "$(git -C /tmp/container-tools rev-parse HEAD)" = 0ca03a4eabdac0ec49784321756660e5b7016c20; \
+    git -C /tmp/container-tools checkout --detach 759ca253ddf88ac6159195b4557eb1040cccd8f0; \
+    test "$(git -C /tmp/container-tools rev-parse HEAD)" = 759ca253ddf88ac6159195b4557eb1040cccd8f0; \
     cmake -S /tmp/container-tools -B /tmp/container-tools-build \
       -D CMAKE_BUILD_TYPE=Release -D CONTAINER_TOOLS_STATIC=ON \
       -D CMAKE_C_COMPILER=musl-gcc; \
     cmake --build /tmp/container-tools-build; \
     cmake --install /tmp/container-tools-build --prefix /opt/msk/container-tools; \
-    /opt/msk/container-tools/bin/container-tools --version | grep -Fq 0ca03a4eabdac0ec49784321756660e5b7016c20; \
-    /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"source_commit":"0ca03a4eabdac0ec49784321756660e5b7016c20"'; \
+    /opt/msk/container-tools/bin/container-tools --version | grep -Fq 759ca253ddf88ac6159195b4557eb1040cccd8f0; \
+    /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"source_commit":"759ca253ddf88ac6159195b4557eb1040cccd8f0"'; \
     /opt/msk/container-tools/bin/container-tools --version --json | grep -Fq '"mount_plan_grammar":"ct-mount-plan-v1"'; \
     rm -rf /tmp/container-tools /tmp/container-tools-build
 

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 repo=$(git rev-parse --show-toplevel)
-revision=0ca03a4eabdac0ec49784321756660e5b7016c20
+revision=759ca253ddf88ac6159195b4557eb1040cccd8f0
 ppc_revision=$revision
 head_revision=$(git -C "$repo" rev-parse HEAD)
 work=$(mktemp -d "${TMPDIR:-/tmp/mkchad-v1}/nvim-tooling.XXXXXX")
